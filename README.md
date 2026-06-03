@@ -1,7 +1,12 @@
-# 🚀 Decision Match – FIAP Datathon
+# Decision Match API
 
-Solução de **Inteligência Artificial** para classificar o "match" entre uma vaga e um candidato utilizando dados históricos da empresa Decision.  
-O sistema aprende com casos passados para prever a probabilidade de aprovação/contratação de um candidato para determinada vaga.
+![Python](https://img.shields.io/badge/Python-3.11-blue?logo=python&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-latest-green?logo=fastapi&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-ready-blue?logo=docker&logoColor=white)
+![scikit-learn](https://img.shields.io/badge/scikit--learn-ML-orange?logo=scikit-learn&logoColor=white)
+
+API de **Inteligência Artificial** que avalia a compatibilidade entre uma vaga de emprego e um candidato, retornando uma probabilidade de contratação.  
+O sistema aprende com histórico real de contratações da empresa Decision para prever, de forma automática e padronizada, quais candidatos têm mais chance de ser aprovados em cada vaga.
 
 ---
 
@@ -17,6 +22,14 @@ Construir um **classificador de match vaga–candidato**:
 - Retorna um **score de probabilidade** de contratação.
 - Permite consulta por **IDs** (usando base interna) ou por **textos** (informações brutas).
 - Disponibilizado via **API** (FastAPI) para uso local ou deploy em nuvem.
+
+---
+
+## 💡 Por que esse projeto?
+
+Empresas de recrutamento recebem dezenas de candidaturas por vaga e precisam decidir rapidamente quem avançar — mas fazer isso manualmente é caro, lento e inconsistente.  
+Este projeto automatiza essa triagem inicial: dado o perfil de uma vaga e de um candidato, o sistema diz qual a chance real de aquela contratação dar certo, com base em histórico de decisões anteriores.  
+O resultado é um processo de seleção mais ágil, justo e baseado em dados, sem depender da intuição de cada recrutador.
 
 ---
 
