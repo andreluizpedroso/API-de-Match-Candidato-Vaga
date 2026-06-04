@@ -8,7 +8,8 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY decision_match ./decision_match
 COPY data ./data
-COPY artifacts ./artifacts
+
+RUN mkdir -p artifacts && python -m decision_match.main
 
 EXPOSE 8000
 CMD ["uvicorn", "decision_match.predict_api:app", "--host", "0.0.0.0", "--port", "8000"]
