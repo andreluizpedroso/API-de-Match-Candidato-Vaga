@@ -10,21 +10,6 @@ O sistema aprende com histórico real de contratações da empresa Decision para
 
 ---
 
-## 📌 1. Visão Geral do Projeto
-
-### Problema de Negócio
-A Decision gasta muito tempo para encontrar candidatos ideais.  
-O processo manual de análise de currículos e vagas é lento e pode gerar decisões pouco padronizadas.
-
-### Solução Proposta
-Construir um **classificador de match vaga–candidato**:
-- Recebe informações de uma vaga e de um candidato.
-- Retorna um **score de probabilidade** de contratação.
-- Permite consulta por **IDs** (usando base interna) ou por **textos** (informações brutas).
-- Disponibilizado via **API** (FastAPI) para uso local ou deploy em nuvem.
-
----
-
 ## 💡 Por que esse projeto?
 
 Empresas de recrutamento recebem dezenas de candidaturas por vaga e precisam decidir rapidamente quem avançar — mas fazer isso manualmente é caro, lento e inconsistente.  
@@ -33,23 +18,24 @@ O resultado é um processo de seleção mais ágil, justo e baseado em dados, se
 
 ---
 
-## 🛠 2. Stack Tecnológica
+## 🛠 Stack
 
-- **Linguagem:** Python 3.11
-- **Bibliotecas de ML:** scikit-learn, pandas, numpy
-- **API:** FastAPI
-- **Serialização:** joblib
-- **Testes:** pytest
-- **Empacotamento:** Docker
-- **Monitoramento:** logging básico + checagem de vocabulário (drift simples)
+| Camada | Tecnologia |
+|---|---|
+| Linguagem | Python 3.11 |
+| API | FastAPI |
+| ML | scikit-learn, pandas, numpy |
+| Serialização | joblib |
+| Testes | pytest |
+| Empacotamento | Docker |
 
 ---
 
-## 📂 3. Estrutura do Projeto
+## 📂 Estrutura do Projeto
 
 ```
-decision-match/
-├── data/                       # Arquivos JSON fornecidos
+DecisionMatchAPI/
+├── data/                       # Arquivos JSON do dataset
 │   ├── applicants.json
 │   ├── prospects.json
 │   └── vagas.json
@@ -57,53 +43,33 @@ decision-match/
 │   ├── preprocessing.py        # Leitura e limpeza dos dados
 │   ├── feature_engineering.py  # Vetorização TF-IDF e modelo
 │   ├── model_training.py       # Treino, avaliação e salvamento
-│   ├── predict_api.py          # API FastAPI com /predict e endpoints extras
-│   ├── monitoring.py           # Log de previsões e checagem de vocabulário
-│   ├── main.py                 # Execução da pipeline de treino
+│   ├── predict_api.py          # API FastAPI
+│   ├── monitoring.py           # Log de previsões e drift
+│   └── main.py                 # Pipeline de treino
+├── frontend/                   # Demo estático (Vercel)
 ├── tests/                      # Testes unitários
-├── requirements.txt
 ├── Dockerfile
 ├── docker-compose.yml
-└── README.md
+└── requirements.txt
 ```
 
 ---
 
-## 🔄 4. Etapas da Pipeline de Machine Learning
+## 🔄 Pipeline de Machine Learning
 
-1. **Pré-processamento dos Dados** (`preprocessing.py`)
-   - Leitura de `vagas.json`, `prospects.json`, `applicants.json`.
-   - Criação de dataset supervisionado (vaga, candidato, rótulo).
-   - Rótulos:
-     - **1 (positivo):** "Contratado pela Decision", "Aprovado".
-     - **0 (negativo):** "Não Aprovado pelo Cliente", "Não Aprovado pelo RH", "Não Aprovado pelo Requisitante".
-     - Situações neutras são ignoradas.
-   - Geração do texto consolidado da vaga e do candidato.
+1. **Pré-processamento** — leitura dos JSONs, criação do dataset supervisionado e geração dos textos consolidados de vaga e candidato.
 
-2. **Engenharia de Features** (`feature_engineering.py`)
-   - Vetorização TF-IDF (português) com bigramas.
-   - Stopwords PT-BR customizadas.
-   - Modelo: Regressão Logística com `class_weight='balanced'`.
+2. **Engenharia de Features** — vetorização TF-IDF com bigramas e stopwords PT-BR customizadas. Modelo: Regressão Logística com `class_weight='balanced'`.
 
-3. **Treinamento e Validação** (`model_training.py`)
-   - Split 80/20 com estratificação.
-   - Métricas: **F1-score** e **ROC AUC**.
-   - Salva `artifacts/model.joblib` e `artifacts/last_report.txt`.
+3. **Treinamento** — split 80/20 estratificado, avaliado por F1-score e ROC AUC. Artefatos salvos em `artifacts/`.
 
-4. **API** (`predict_api.py`)
-   - Endpoint `/predict`: recebe dados e retorna score de match.
-   - Endpoints auxiliares:
-     - `/examples` → IDs válidos para teste rápido.
-     - `/healthz` → status do modelo.
-     - `/metrics` → últimas métricas (F1/AUC).
+4. **API** — endpoint `/predict` retorna score de match; endpoints auxiliares `/healthz`, `/metrics` e `/examples`.
 
-5. **Monitoramento** (`monitoring.py`)
-   - Log de cada previsão (`artifacts/predictions_log.jsonl`).
-   - Checagem de cobertura de vocabulário para detectar drift.
+5. **Monitoramento** — log de previsões em `artifacts/predictions_log.jsonl` e checagem de cobertura de vocabulário para detectar drift.
 
 ---
 
-## 📦 5. Instalação e Execução
+## 📦 Instalação e Execução
 
 ### Local (Python)
 
@@ -120,56 +86,35 @@ python -m decision_match.main
 
 # 4) Rodar API
 uvicorn decision_match.predict_api:app --reload
-# Abrir: http://127.0.0.1:8000/docs
+# Documentação: http://127.0.0.1:8000/docs
 ```
 
 ### Docker
 
 ```bash
-# Build da imagem
 docker build -t decision-match .
-
-# Rodar container
 docker run -p 8000:8000 decision-match
-
-# Testar
-curl http://localhost:8000/healthz
 ```
 
 ---
 
-## 🌐 6. Endpoints da API
+## 🌐 Endpoints da API
 
-### `GET /healthz`
-Verifica se o modelo está carregado.
-```bash
-curl http://127.0.0.1:8000/healthz
-```
-
-### `GET /examples`
-Retorna alguns IDs válidos para teste rápido.
-```bash
-curl http://127.0.0.1:8000/examples?n=3
-```
-
-### `GET /metrics`
-Retorna F1-score e ROC AUC do último treino.
-```bash
-curl http://127.0.0.1:8000/metrics
-```
+| Método | Endpoint | Descrição |
+|---|---|---|
+| GET | `/healthz` | Status do modelo |
+| GET | `/metrics` | F1-score e ROC AUC do último treino |
+| GET | `/examples` | IDs válidos para teste rápido |
+| POST | `/predict` | Calcula score de match |
 
 ### `POST /predict`
-Recebe dados e retorna probabilidade de match.
 
-**Entrada — modo 1 (por IDs):**
+**Por IDs (base interna):**
 ```json
-{
-  "job_id": "5185",
-  "applicant_id": "31000"
-}
+{ "job_id": "5185", "applicant_id": "31000" }
 ```
 
-**Entrada — modo 2 (por textos):**
+**Por texto livre:**
 ```json
 {
   "job_text": "Desenvolvedor Java com Spring e APIs",
@@ -177,51 +122,30 @@ Recebe dados e retorna probabilidade de match.
 }
 ```
 
-**Saída:**
+**Resposta:**
 ```json
-{
-  "match_score": 0.2639361085285857,
-  "label": 0,
-  "threshold": 0.5
-}
+{ "match_score": 0.2639, "label": 0, "threshold": 0.5 }
 ```
 
-- **`match_score`**: probabilidade (0 a 1) de match.
-- **`label`**: classe prevista (1 = match, 0 = não match).
-- **`threshold`**: valor de corte usado (padrão 0.5, pode alterar via query param).
+- `match_score` — probabilidade de match (0 a 1)
+- `label` — classe prevista (1 = match, 0 = sem match)
+- `threshold` — valor de corte (padrão 0.5, ajustável via query param)
 
 ---
 
-## 🧪 7. Testes Unitários
+## 📊 Métricas do Modelo
 
-Rodar:
+```
+F1-score:  0.396
+ROC AUC:   0.755
+```
+
+---
+
+## 🧪 Testes
+
 ```bash
 pytest -q
 ```
-Meta: ≥80% de cobertura.
 
----
-
-## 📈 8. Monitoramento
-
-- **Log de previsões**: `artifacts/predictions_log.jsonl`.
-- **Cobertura de vocabulário**: função `vocab_coverage` em `monitoring.py`.
-
----
-
-## 📊 9. Métricas do Modelo (exemplo)
-
-Após treino inicial:
-```
-F1: 0.396
-ROC AUC: 0.755
-```
-
----
-
-## 📹 10. Entrega
-
-- Código no GitHub.
-- Documentação completa.
-- API funcional local ou em nuvem.
-- Vídeo de até 5 min explicando a solução.
+Meta: ≥ 80% de cobertura.
