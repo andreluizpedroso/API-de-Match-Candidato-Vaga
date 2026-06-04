@@ -1,5 +1,6 @@
 from __future__ import annotations
 from fastapi import FastAPI, HTTPException, Query
+from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from pathlib import Path
 import joblib
@@ -13,6 +14,13 @@ ARTIFACT_PATH = Path("artifacts/model.joblib")
 DATA_DIR = Path("data")
 
 app = FastAPI(title="Decision Match API", version="1.1.0")
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_methods=["GET", "POST"],
+    allow_headers=["Content-Type"],
+)
 
 class PredictPayload(BaseModel):
     job_id: Optional[str] = None
