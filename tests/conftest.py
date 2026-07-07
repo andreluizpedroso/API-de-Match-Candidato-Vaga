@@ -19,6 +19,10 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
+# Precisa existir antes de qualquer import de decision_match.predict_api,
+# que lê essa env var no import do módulo para configurar a autenticação.
+os.environ.setdefault("DECISION_MATCH_API_KEY", "test-key-for-ci")
+
 
 @pytest.fixture(autouse=True, scope="session")
 def _set_cwd_to_project_root():
@@ -28,3 +32,14 @@ def _set_cwd_to_project_root():
     """
     os.chdir(PROJECT_ROOT)
     yield
+
+
+@pytest.fixture()
+def synthetic_data_dir(tmp_path):
+    """Diretório com um dataset sintético mínimo (vagas/applicants/prospects),
+    para testes que não devem depender do dataset real (gitignored, não
+    presente no checkout limpo usado pelo CI)."""
+    from tests.factories import write_synthetic_dataset
+
+    write_synthetic_dataset(tmp_path)
+    return tmp_path

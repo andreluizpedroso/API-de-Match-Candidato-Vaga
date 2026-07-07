@@ -1,5 +1,6 @@
 # Decision Match API
 
+![CI](https://github.com/andreluizpedroso/DecisionMatchAPI/actions/workflows/ci.yml/badge.svg)
 ![Python](https://img.shields.io/badge/Python-3.11-blue?logo=python&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/FastAPI-latest-green?logo=fastapi&logoColor=white)
 ![Docker](https://img.shields.io/badge/Docker-ready-blue?logo=docker&logoColor=white)
@@ -100,12 +101,12 @@ docker run -p 8000:8000 decision-match
 
 ## 🌐 Endpoints da API
 
-| Método | Endpoint | Descrição |
-|---|---|---|
-| GET | `/healthz` | Status do modelo |
-| GET | `/metrics` | F1-score e ROC AUC do último treino |
-| GET | `/examples` | IDs válidos para teste rápido |
-| POST | `/predict` | Calcula score de match |
+| Método | Endpoint | Descrição | Autenticação |
+|---|---|---|---|
+| GET | `/healthz` | Status do modelo | Pública |
+| GET | `/metrics` | F1-score e ROC AUC do último treino | Pública |
+| GET | `/examples` | IDs válidos para teste rápido | Requer `X-API-Key` |
+| POST | `/predict` | Calcula score de match | Requer `X-API-Key` |
 
 ### `POST /predict`
 
@@ -133,12 +134,49 @@ docker run -p 8000:8000 decision-match
 
 ---
 
+## 🔐 Autenticação e Rate Limiting
+
+`/predict` e `/examples` exigem o header `X-API-Key`, validado contra a variável de ambiente `DECISION_MATCH_API_KEY` configurada no servidor. Sem a env var configurada no servidor, os endpoints protegidos retornam `500` (falha fechada — nunca libera acesso por engano); com a chave errada ou ausente, retornam `401`.
+
+Limites de requisição por IP (configuráveis via env var, valores padrão entre parênteses):
+- `/predict` — `PREDICT_RATE_LIMIT` (`20/minute`)
+- `/examples` — `EXAMPLES_RATE_LIMIT` (`10/minute`)
+
+Excedendo o limite, a API responde `429 Too Many Requests`.
+
+```bash
+export DECISION_MATCH_API_KEY="sua-chave-secreta"
+
+curl -X POST http://127.0.0.1:8000/predict \
+  -H "Content-Type: application/json" \
+  -H "X-API-Key: $DECISION_MATCH_API_KEY" \
+  -d '{"job_text": "Java Spring", "applicant_text": "Java Spring Boot"}'
+```
+
+---
+
 ## 📊 Métricas do Modelo
 
 ```
-F1-score:  0.396
-ROC AUC:   0.755
+F1-score:  0.396   (medido antes da correção de class_weight)
+ROC AUC:   0.755   (medido antes da correção de class_weight)
 ```
+
+> ⚠️ Estes números foram medidos **antes** da aplicação de `class_weight='balanced'` (ver seção "Limitações do Modelo" abaixo). O código já foi corrigido — o `README` afirmava usar `class_weight='balanced'`, mas o código não aplicava. Os números acima serão atualizados no próximo retreino com o dataset real.
+
+---
+
+## ⚠️ Limitações do Modelo
+
+- **Baseline intencionalmente simples**: TF-IDF (uni+bigramas, ~90 stopwords PT-BR estáticas, até 40k features) + Regressão Logística — sem embeddings, sem cross-validation, avaliado com um único split 80/20 estratificado (`random_state=42`).
+- **Dataset pequeno e de uma única empresa**: o modelo aprende com decisões históricas de contratação de uma empresa específica — sem auditoria de viés/fairness. Como o modelo influencia decisões sobre candidatos reais, ele **não deve ser usado para rejeição automática sem revisão humana**.
+- **Correção aplicada**: `class_weight='balanced'` foi adicionado à `LogisticRegression` para corrigir a divergência entre o que o README afirmava e o que o código de fato fazia — deve ajudar com o desbalanceamento de classes, mas o ganho real só será confirmado no próximo retreino com o dataset completo.
+- **Roadmap de melhoria** (ordenado por esforço/impacto):
+  1. Cross-validation (k-fold) em vez de um único split, para uma estimativa de métrica mais confiável num dataset pequeno.
+  2. Tuning do `threshold` (já exposto como query param em `/predict`) — 0.5 não é necessariamente o ponto ótimo de F1 ou do trade-off precisão/recall.
+  3. Features mais ricas: embeddings de sentença (ex: sentence-transformers multilingue) em vez de/além do TF-IDF.
+  4. Mais dados de treino / melhor qualidade de rótulo (hoje os status "neutros" são descartados inteiramente).
+  5. Tratamento de desbalanceamento além do `class_weight` (ex: SMOTE), se o desbalanceamento for severo.
 
 ---
 
@@ -148,4 +186,6 @@ ROC AUC:   0.755
 pytest -q
 ```
 
-Meta: ≥ 80% de cobertura.
+Os testes não dependem do dataset real (`data/*.json` é gitignored) — usam um dataset sintético mínimo em `tests/factories.py`, gerado sob demanda via a fixture `synthetic_data_dir`. Isso garante que o CI rode em qualquer checkout limpo.
+
+CI (GitHub Actions) roda `pytest` com cobertura (`pytest-cov`) e lint (`ruff`) em todo push/PR para `main`. Threshold de cobertura configurado: **≥ 60%** (cobertura atual: ~84%).

@@ -2,7 +2,6 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Dict
 import joblib
-import numpy as np
 from sklearn.model_selection import train_test_split
 from sklearn.metrics import f1_score, roc_auc_score, classification_report
 from loguru import logger

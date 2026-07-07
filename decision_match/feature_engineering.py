@@ -22,7 +22,7 @@ def build_pipeline(max_features: int = 40000) -> Pipeline:
         stop_words=PORTUGUESE_STOPWORDS,  # <- aqui
         max_features=max_features
     )
-    clf = LogisticRegression(max_iter=200)
+    clf = LogisticRegression(max_iter=200, class_weight="balanced")
     pipe = Pipeline([
         ("tfidf", tfidf),
         ("clf", clf),
